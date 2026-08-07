@@ -19,9 +19,9 @@ def _set_api_user_id(api_user_id, **context):
     try:
         logger.info(f'type:: {type(api_user_id)} and api_user_id:: {api_user_id}')
         if api_user_id == -1 or api_user_id == 10:
-            Variable.set(key="api_user_id", value=1)  
+            Variable.set(key="api_user_id", value=str(1))  
         else:
-            Variable.set(key="api_user_id", value=int(api_user_id)+1) 
+            Variable.set(key="api_user_id", value=str(api_user_id+1)) 
         return f"Latest api user id {int(Variable.get(key='api_user_id'))} sucessfully"
     except Exception as e:
         logger.info(f'ERROR WHILE SETTING UP userId param value:: {e}')
@@ -42,7 +42,7 @@ def _extract_userposts(new_api_user_id=1, **context):
 
 def _process_user_posts(new_api_user_id=1, **context):
     try:
-        stream_name = "user-posts-data-stream"    
+        stream_name = "user-posts-data-stream-airflowcodebuildproj"    
         user_posts = context['task_instance'].xcom_pull(task_ids='extract_userposts', key='user_posts')
         logger.info(f'api data|||user_posts:: {user_posts}')
 
@@ -68,22 +68,19 @@ with DAG(dag_id='load_api_aws_kinesis', default_args={'owner': 'Sovan'}, tags=["
     get_api_userId_params = PythonOperator(
         task_id = 'get_api_userId_params',
         python_callable = _set_api_user_id,
-        op_args=[int(Variable.get("api_user_id", default_var=-1))],
-        provide_context=True
+        op_args=[int(Variable.get("api_user_id", default_var=-1))]
     ) 
     
     extract_userposts = PythonOperator(
         task_id = 'extract_userposts',
         python_callable = _extract_userposts,
-        op_kwargs={"new_api_user_id": int(Variable.get("api_user_id", default_var=-1))},
-        provide_context=True
+        op_kwargs={"new_api_user_id": int(Variable.get("api_user_id", default_var=-1))}
     )
 
     write_userposts_to_stream = PythonOperator(
        task_id = 'write_userposts_to_stream',
        python_callable = _process_user_posts,
-       op_kwargs={"new_api_user_id": int(Variable.get("api_user_id", default_var=-1))},
-       provide_context=True
+       op_kwargs={"new_api_user_id": int(Variable.get("api_user_id", default_var=-1))}
     )
 
     get_api_userId_params >> extract_userposts >>  write_userposts_to_stream
